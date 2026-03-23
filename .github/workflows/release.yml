@@ -1,0 +1,51 @@
+name: release-linux-x86_64
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  BINARY_NAME: fusssei
+  TARGET: x86_64-unknown-linux-gnu
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ env.TARGET }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --target $TARGET
+
+      - name: Prepare artifact
+        run: |
+          mkdir -p dist
+          cp target/$TARGET/release/$BINARY_NAME dist/$BINARY_NAME
+          chmod +x dist/$BINARY_NAME
+          tar -C dist -czf ${BINARY_NAME}-${TARGET}.tar.gz $BINARY_NAME
+          sha256sum ${BINARY_NAME}-${TARGET}.tar.gz > ${BINARY_NAME}-${TARGET}.tar.gz.sha256
+
+      - name: Create GitHub Release / Upload assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            fusssei-x86_64-unknown-linux-gnu.tar.gz
+            fusssei-x86_64-unknown-linux-gnu.tar.gz.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
