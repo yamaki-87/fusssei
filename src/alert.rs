@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use log::info;
 use rumbok::Data;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +40,7 @@ pub struct AlertOutputDto {
     ip: Option<String>,
     date: String,
     counter: usize,
+    user: Option<String>,
 }
 
 impl From<AnalyzeDto> for AlertOutputDto {
@@ -48,12 +50,19 @@ impl From<AnalyzeDto> for AlertOutputDto {
             ip: value.ip,
             date: value.date,
             counter: value.counter,
+            user: value.user,
         }
     }
 }
 
 impl AlertService {
     pub fn alert_file_create(self, in_data: AlertServiceIn) -> Result<(), AppError> {
+        let alerts = in_data.alerts;
+        if alerts.len() == 0 {
+            info!("alert対象 0件 処理終了");
+            return Ok(());
+        }
+
         let mut now = dateutils::get_now_fmt();
         let mut output_path = PathBuf::from(&in_data.output_path);
         let current_fname = output_path.file_name().unwrap().to_str().unwrap();
@@ -65,7 +74,7 @@ impl AlertService {
         let file = fs::File::create(&output_path)?;
         let mut writer = BufWriter::new(file);
 
-        for extract in in_data.alerts {
+        for extract in alerts {
             let alert = AlertOutputDto::from(extract);
             serde_json::to_writer_pretty(&mut writer, &alert)?;
         }

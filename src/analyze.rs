@@ -1,10 +1,14 @@
 use std::path::PathBuf;
 
+use log::error;
+
 use crate::{
+    app_error::AppError,
     classify::EventType,
     consts,
     extract::ExtractEventDto,
     types::{ConfigDtoRef, GroupingIn},
+    white_list::{self, WhiteListPatchLogic},
 };
 
 #[derive(Default)]
@@ -35,6 +39,7 @@ pub struct AnalyzeDto {
     pub ip: Option<String>,
     pub date: String,
     pub counter: usize,
+    pub user: Option<String>,
 }
 
 impl From<ExtractEventDto> for AnalyzeDto {
@@ -44,6 +49,7 @@ impl From<ExtractEventDto> for AnalyzeDto {
             ip: value.ip,
             date: value.date,
             counter: 0,
+            user: value.user,
         }
     }
 }
@@ -51,20 +57,42 @@ impl From<ExtractEventDto> for AnalyzeDto {
 impl AnalyzeLogic {
     const ALERT_THREASHOLD: usize = 5;
 
-    pub fn analyze(self, analyze_in: AnalyzeLogicIn) -> AnalyzeLogicOut {
+    fn accpted_filter(
+        &self,
+        accpteds: Vec<AnalyzeDto>,
+        white_list_patch_service: &mut WhiteListPatchLogic,
+    ) -> Vec<AnalyzeDto> {
+        accpteds
+            .into_iter()
+            .filter(|e| {
+                !white_list_patch_service
+                    .is_white_list(e.ip.as_deref(), e.user.as_deref())
+                    .map_err(|e| {
+                        error!("{}", e);
+                        e
+                    })
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+
+    pub fn analyze(self, analyze_in: AnalyzeLogicIn) -> Result<AnalyzeLogicOut, AppError> {
         let grouping_map = analyze_in.grouping_map;
         let mut accepted_vec = vec![];
 
         let accepted_fn = |e: &ExtractEventDto| *e.get_event_type() == EventType::Accepted;
+        let mut white_list_patch_logic = WhiteListPatchLogic::new(analyze_in.white_list_path);
 
         for (_ip, v) in grouping_map {
             let is_accepted = v.iter().any(accepted_fn);
             if is_accepted {
-                let accepteds: Vec<AnalyzeDto> = v
+                let mut accepteds: Vec<AnalyzeDto> = v
                     .into_iter()
                     .filter(accepted_fn)
                     .map(AnalyzeDto::from)
                     .collect();
+
+                accepteds = self.accpted_filter(accepteds, &mut white_list_patch_logic);
                 accepted_vec.push(accepteds);
                 continue;
             }
@@ -86,6 +114,6 @@ impl AnalyzeLogic {
             .flatten()
             .collect::<Vec<AnalyzeDto>>();
 
-        AnalyzeLogicOut { alerts: output }
+        Ok(AnalyzeLogicOut { alerts: output })
     }
 }

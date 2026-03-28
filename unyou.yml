@@ -1,7 +1,7 @@
 logconf:
-  offset: 6649613
+  offset: 5966734
   target_path: /tmp/fusssei/secure
-  pre_filesize: 6649613
+  pre_filesize: 5966734
 output:
   alert_path: /tmp/fusssei/alert_99T.json
   white_list_path: /tmp/fusssei/white_list_patch.json

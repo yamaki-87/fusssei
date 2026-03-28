@@ -20,6 +20,7 @@ pub struct ExtractEventDto {
     pub ip: Option<String>,
     pub date: String,
     pub now: Instant,
+    pub user: Option<String>,
 }
 
 impl From<Event> for ExtractEventDto {
@@ -29,6 +30,7 @@ impl From<Event> for ExtractEventDto {
             ip: value.ip,
             date: value.date,
             now: Instant::now(),
+            user: value.user,
         }
     }
 }

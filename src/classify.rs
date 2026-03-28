@@ -17,12 +17,16 @@ static DATE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2} \d{2}:\d{2}:\d{2})")
         .unwrap()
 });
+// Accptedのみの場合のユーザ名を取得
+static USER_ACCPTED_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"for\s*(\S+)\s*from").unwrap());
 
 #[derive(Getter)]
 pub struct Event {
     pub event_type: EventType,
     pub ip: Option<String>,
     pub date: String,
+    pub user: Option<String>,
 }
 
 impl Event {
@@ -36,11 +40,13 @@ impl Event {
         let ip = extract_from_re(main_log, &IP_REGEX);
         let date = extract_from_re(line, &DATE_REGEX)
             .expect(&format!("failed to extract date line:{}", line));
+        let user = extract_from_re_cap(main_log, &USER_ACCPTED_REGEX);
 
         Self {
             event_type,
             ip,
             date,
+            user,
         }
     }
 }
@@ -62,4 +68,10 @@ fn classify(msg: &str) -> EventType {
 
 fn extract_from_re(msg: &str, re: &LazyLock<Regex>) -> Option<String> {
     re.find(msg).map(|f| f.as_str().to_string())
+}
+
+fn extract_from_re_cap(msg: &str, re: &LazyLock<Regex>) -> Option<String> {
+    re.captures(msg)
+        .and_then(|cap| cap.get(1))
+        .map(|m| m.as_str().to_string())
 }
