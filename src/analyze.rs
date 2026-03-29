@@ -8,7 +8,7 @@ use crate::{
     consts,
     extract::ExtractEventDto,
     types::{ConfigDtoRef, GroupingIn},
-    white_list::{self, WhiteListPatchLogic},
+    white_list::WhiteListPatchLogic,
 };
 
 #[derive(Default)]

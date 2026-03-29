@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use rumbok::{Data, Getter};
+use rumbok::Data;
 use serde::{Deserialize, Serialize};
 
 use crate::{app_error::AppError, consts, types::ConfigDtoRef};

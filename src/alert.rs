@@ -74,10 +74,11 @@ impl AlertService {
         let file = fs::File::create(&output_path)?;
         let mut writer = BufWriter::new(file);
 
-        for extract in alerts {
-            let alert = AlertOutputDto::from(extract);
-            serde_json::to_writer_pretty(&mut writer, &alert)?;
-        }
+        let json_alert_dtos = alerts
+            .into_iter()
+            .map(AlertOutputDto::from)
+            .collect::<Vec<AlertOutputDto>>();
+        serde_json::to_writer_pretty(&mut writer, &json_alert_dtos)?;
 
         self.move_send_dir(&output_path, &in_data.send_path, now)?;
 
