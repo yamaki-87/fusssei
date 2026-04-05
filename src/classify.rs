@@ -14,7 +14,7 @@ pub enum EventType {
 }
 static IP_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d{1,3}(\.\d{1,3}){3}").unwrap());
 static DATE_REGEX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2} \d{2}:\d{2}:\d{2})")
+    Regex::new(r"^((Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2} \d{2}:\d{2}:\d{2})")
         .unwrap()
 });
 // Accptedのみの場合のユーザ名を取得
@@ -74,4 +74,31 @@ fn extract_from_re_cap(msg: &str, re: &LazyLock<Regex>) -> Option<String> {
     re.captures(msg)
         .and_then(|cap| cap.get(1))
         .map(|m| m.as_str().to_string())
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    pub fn success_accpetd() {
+        let line = "Mar 28 13:09:15 aws1-334-27154 sshd[2965724]: Accepted publickey for root from 255.255.255.255 port 60762 ssh2: ED25519 SHA256:abc";
+        let event = Event::new(line);
+
+        assert_eq!("Mar 28 13:09:15", &event.date);
+        assert_eq!(EventType::Accepted, event.event_type);
+        assert_eq!("root", &event.user.unwrap());
+        assert_eq!("255.255.255.255", &event.ip.unwrap());
+    }
+
+    #[test]
+    pub fn success_invaliduser() {
+        let line = "Apr  5 00:00:04 google-334-27154 sshd[2945285]: Invalid user cyber from 176.120.22.17 port 20852";
+        let event = Event::new(line);
+
+        assert_eq!("Apr  5 00:00:04", &event.date);
+        assert_eq!(EventType::InvalidUser, event.event_type);
+        assert!(event.user.is_none());
+        assert_eq!("176.120.22.17", &event.ip.unwrap());
+    }
 }
